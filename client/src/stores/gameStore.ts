@@ -41,6 +41,10 @@ interface GameStoreState {
   qualitySetting: QualitySetting;
   mobileControlMode: MobileControlMode;
   isMutedAudio: boolean;
+  isInVoice: boolean;
+  isMicMuted: boolean;
+  voicePeersCount: number;
+  voiceError: string | null;
 
   setScreen: (screen: ScreenType) => void;
   setPlayerName: (name: string) => void;
@@ -72,6 +76,12 @@ interface GameStoreState {
   setCountdown: (count: number | null) => void;
   setIsDamaged: (damaged: boolean) => void;
   setIsMutedAudio: (muted: boolean) => void;
+  setVoiceState: (partial: {
+    isInVoice?: boolean;
+    isMicMuted?: boolean;
+    voicePeersCount?: number;
+    voiceError?: string | null;
+  }) => void;
   resetRoom: () => void;
 }
 
@@ -105,6 +115,10 @@ export const useGameStore = create<GameStoreState>((set) => ({
   qualitySetting: (localStorage.getItem('fart_raft_quality') as QualitySetting) || 'medium',
   mobileControlMode: (localStorage.getItem('fart_raft_mobile_control') as MobileControlMode) || 'wheel',
   isMutedAudio: false,
+  isInVoice: false,
+  isMicMuted: false,
+  voicePeersCount: 0,
+  voiceError: null,
 
   setScreen: (screen) => set({ screen }),
 
@@ -163,6 +177,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
   setCountdown: (countdown) => set({ countdown }),
   setIsDamaged: (isDamaged) => set({ isDamaged }),
   setIsMutedAudio: (isMutedAudio) => set({ isMutedAudio }),
+  setVoiceState: (partial) => set(partial),
 
   resetRoom: () =>
     set({

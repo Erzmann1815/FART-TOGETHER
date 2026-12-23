@@ -2,6 +2,7 @@ import React from 'react';
 import { useGameStore } from '../stores/gameStore';
 import { AnimalType, ConnectionStatus } from 'fart-raft-shared/types';
 import { soundManager } from '../audio/sounds';
+import { VoiceControls } from '../ui/VoiceControls';
 
 const ANIMAL_EMOJIS: Record<AnimalType, string> = {
   [AnimalType.FROG]: '🐸',
@@ -161,6 +162,7 @@ export const HUD: React.FC = () => {
         >
           🚩 {reachedCount}/{totalCount}
         </div>
+        <VoiceControls compact />
         <button
           onClick={toggleMute}
           title={isMutedAudio ? 'Unmute Sound' : 'Mute Sound'}

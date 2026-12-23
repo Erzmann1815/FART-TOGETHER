@@ -17,6 +17,7 @@ import {
   ClientMessage,
   ServerMessage,
   PlayerInput,
+  VoiceSignalPayload,
 } from 'fart-raft-shared';
 import {
   MAX_PLAYERS,
@@ -83,6 +84,7 @@ function generateRoomCode(): string {
 export class GameRoom extends Room<GameStateSchema> {
   // ----- Server-side only state -----
   private playerMeta: Map<string, PlayerMeta> = new Map();
+  private voicePeers: Set<string> = new Set();
   private physics!: RaftPhysics;
   private obstacleDefs: ObstacleDef[] = [];
   private countdownRemaining: number = 0;
@@ -123,6 +125,29 @@ export class GameRoom extends Room<GameStateSchema> {
 
     this.onMessage(ClientMessage.START_GAME, (client, _data) => {
       this.handleStartGame(client);
+    });
+
+    this.onMessage(ClientMessage.VOICE_JOIN, (client) => {
+      this.voicePeers.add(client.sessionId);
+      const existingPeers = Array.from(this.voicePeers).filter((id) => id !== client.sessionId);
+      client.send(ServerMessage.VOICE_PEERS, { peers: existingPeers });
+    });
+
+    this.onMessage(ClientMessage.VOICE_LEAVE, (client) => {
+      if (this.voicePeers.delete(client.sessionId)) {
+        this.broadcast(ServerMessage.VOICE_LEFT, { peerId: client.sessionId }, { except: client });
+      }
+    });
+
+    this.onMessage(ClientMessage.VOICE_SIGNAL, (client, data: VoiceSignalPayload) => {
+      if (!data || !data.targetId || !data.signal) return;
+      const target = this.clients.find((c) => c.sessionId === data.targetId);
+      if (target) {
+        target.send(ServerMessage.VOICE_SIGNAL, {
+          fromId: client.sessionId,
+          signal: data.signal,
+        });
+      }
     });
 
     // Simulation loop at 20 Hz (50ms)
@@ -259,6 +284,9 @@ export class GameRoom extends Room<GameStateSchema> {
     const name = player.name;
     state.players.delete(sessionId);
     this.playerMeta.delete(sessionId);
+    if (this.voicePeers.delete(sessionId)) {
+      this.broadcast(ServerMessage.VOICE_LEFT, { peerId: sessionId });
+    }
 
     this.broadcast(ServerMessage.PLAYER_LEFT, { playerId: sessionId, name });
 

@@ -145,6 +145,9 @@ export enum ServerMessage {
   PLAYER_LEFT = 'player_left',
   RESPAWN = 'respawn',
   COUNTDOWN = 'countdown',
+  VOICE_PEERS = 'voice_peers',
+  VOICE_SIGNAL = 'voice_signal',
+  VOICE_LEFT = 'voice_left',
 }
 
 /** Client message types */
@@ -153,6 +156,16 @@ export enum ClientMessage {
   START_GAME = 'start_game',
   VOICE_JOIN = 'voice_join',
   VOICE_LEAVE = 'voice_leave',
+  VOICE_SIGNAL = 'voice_signal',
+}
+
+export interface VoiceSignalPayload {
+  targetId: string;
+  signal: {
+    type: 'offer' | 'answer' | 'candidate';
+    sdp?: string;
+    candidate?: any;
+  };
 }
 
 /** Voice chat state */

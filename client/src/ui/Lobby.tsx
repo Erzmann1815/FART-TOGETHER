@@ -3,6 +3,7 @@ import { useGameStore } from '../stores/gameStore';
 import { startGame, leaveRoom } from '../networking/client';
 import { AnimalType, ConnectionStatus } from 'fart-raft-shared/types';
 import { MAX_PLAYERS } from 'fart-raft-shared/constants';
+import { VoiceControls } from './VoiceControls';
 
 const ANIMAL_INFO: Record<AnimalType, { emoji: string; label: string }> = {
   [AnimalType.FROG]: { emoji: '🐸', label: 'Frog' },
@@ -238,6 +239,24 @@ export const Lobby: React.FC = () => {
               </div>
             );
           })}
+        </div>
+
+        {/* Voice Chat */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            background: 'rgba(255,255,255,0.06)',
+            padding: '10px 12px',
+            borderRadius: '14px',
+            marginBottom: '14px',
+          }}
+        >
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#cbd5e1' }}>
+            Team Voice Chat
+          </span>
+          <VoiceControls compact />
         </div>
 
         {/* Actions */}

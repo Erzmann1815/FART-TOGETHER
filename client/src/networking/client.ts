@@ -15,6 +15,7 @@ import {
 } from 'fart-raft-shared/types';
 import { useGameStore } from '../stores/gameStore';
 import { soundManager } from '../audio/sounds';
+import { voiceManager } from './voice';
 
 const SERVER_HTTP_URL =
   import.meta.env.VITE_SERVER_URL ||
@@ -135,6 +136,7 @@ function syncRoomState(state: any): void {
 function attachRoomListeners(room: Colyseus.Room<any>): void {
   const store = useGameStore.getState();
   currentRoom = room;
+  voiceManager.bindRoom(room);
 
   if (room.reconnectionToken) {
     sessionStorage.setItem('fart_raft_reconnection_token', room.reconnectionToken);
@@ -307,6 +309,7 @@ export function startGame(): void {
 }
 
 export function leaveRoom(): void {
+  voiceManager.cleanupRoom();
   if (currentRoom) {
     sessionStorage.removeItem('fart_raft_reconnection_token');
     currentRoom.leave(true);
