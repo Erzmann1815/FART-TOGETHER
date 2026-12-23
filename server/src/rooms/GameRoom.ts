@@ -34,7 +34,7 @@ import {
   DEFAULT_SLOT_ANGLES,
   SLOT_ANIMALS,
   RIVER_WIDTH,
-  QUARTER_HALF_SPAN,
+  getPlayerSector,
   getRiverCenterX,
 } from 'fart-raft-shared';
 
@@ -191,6 +191,8 @@ export class GameRoom extends Room<GameStateSchema> {
       player.isHost = true;
     }
 
+    this.rebalancePlayerAngles();
+
     this.broadcast(ServerMessage.PLAYER_JOINED, {
       playerId: client.sessionId,
       name: player.name,
@@ -199,6 +201,23 @@ export class GameRoom extends Room<GameStateSchema> {
     });
 
     console.log(`[GameRoom] ${player.name} joined slot ${slot} (session: ${client.sessionId})`);
+  }
+
+  /** Return all players sorted by slot so sector assignments are deterministic */
+  private getOrderedPlayers(): PlayerSchema[] {
+    const list: PlayerSchema[] = [];
+    this.state.players.forEach((p) => list.push(p));
+    list.sort((a, b) => a.slot - b.slot);
+    return list;
+  }
+
+  /** Position players evenly around the raft (2->180°, 3->120°, 4->90°) */
+  private rebalancePlayerAngles(): void {
+    const ordered = this.getOrderedPlayers();
+    const count = ordered.length;
+    ordered.forEach((p, idx) => {
+      p.raftAngle = getPlayerSector(idx, count).baseAngle;
+    });
   }
 
   // ================================================================
@@ -261,6 +280,8 @@ export class GameRoom extends Room<GameStateSchema> {
     // If no players left during lobby, room will auto-dispose
     if (state.players.size === 0 && state.phase === GamePhase.PLAYING) {
       state.phase = GamePhase.FAILED;
+    } else if (state.phase === GamePhase.LOBBY) {
+      this.rebalancePlayerAngles();
     }
 
     console.log(`[GameRoom] ${name} removed`);
@@ -308,6 +329,7 @@ export class GameRoom extends Room<GameStateSchema> {
         state.raft.angularVelocity.set(0, 0, 0);
         state.raft.rotation.set(0, 0, 0, 1);
         this.physics.setRespawnPoint(0, RAFT_START_Y, 0);
+        this.rebalancePlayerAngles();
         this.broadcast(ServerMessage.GAME_START, {});
         console.log(`[GameRoom] Game started!`);
       }
@@ -332,8 +354,11 @@ export class GameRoom extends Room<GameStateSchema> {
 
     // 1. Process player inputs & fart heat
     const fartInputs: FartInput[] = [];
+    const orderedPlayers = this.getOrderedPlayers();
+    const playerCount = orderedPlayers.length;
 
-    state.players.forEach((player, sessionId) => {
+    orderedPlayers.forEach((player, playerIndex) => {
+      const sessionId = player.id;
       if (player.status !== ConnectionStatus.CONNECTED) return;
 
       const meta = this.playerMeta.get(sessionId);
@@ -341,11 +366,12 @@ export class GameRoom extends Room<GameStateSchema> {
 
       const input = meta.lastInput;
 
-      // Movement locked to the player's assigned quarter (90-degree sector) around raft rim
+      // Movement locked to the player's sector:
+      // 2 players -> 180° each (opposite), 3 players -> 120° each, 4 players -> 90° each
       if (input && input.moveDir !== 0) {
-        const baseAngle = DEFAULT_SLOT_ANGLES[player.slot] ?? 0;
-        const minAngle = baseAngle - QUARTER_HALF_SPAN;
-        const maxAngle = baseAngle + QUARTER_HALF_SPAN;
+        const { baseAngle, halfSpan } = getPlayerSector(playerIndex, playerCount);
+        const minAngle = baseAngle - halfSpan;
+        const maxAngle = baseAngle + halfSpan;
         player.raftAngle = Math.max(
           minAngle,
           Math.min(maxAngle, player.raftAngle + input.moveDir * CHARACTER_MOVE_SPEED * dt)

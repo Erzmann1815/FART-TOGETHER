@@ -53,6 +53,28 @@ export const CHARACTER_MOVE_SPEED = 2.0;
 /** Half-span of each player's locked quarter around their slot angle (radians, ~40 deg each side) */
 export const QUARTER_HALF_SPAN = Math.PI * 0.22;
 
+/**
+ * Compute a player's starting baseAngle and locked halfSpan around the raft rim
+ * based on total active player count:
+ *  - 2 players: 180 deg apart (opposite), each locked to 180 deg (±90 deg)
+ *  - 3 players: 120 deg apart, each locked to 120 deg (±60 deg)
+ *  - 4 players:  90 deg apart, each locked to  90 deg (±45 deg)
+ */
+export function getPlayerSector(
+  playerIndex: number,
+  playerCount: number
+): { baseAngle: number; halfSpan: number } {
+  const count = Math.max(1, Math.min(MAX_PLAYERS, playerCount));
+  if (count === 1) {
+    return { baseAngle: 0, halfSpan: Math.PI };
+  }
+  const step = (Math.PI * 2) / count;
+  return {
+    baseAngle: playerIndex * step,
+    halfSpan: step / 2,
+  };
+}
+
 /** River centerline X offset at a given Z coordinate (winding curves) */
 export function getRiverCenterX(z: number): number {
   if (z > -20) return 0;
