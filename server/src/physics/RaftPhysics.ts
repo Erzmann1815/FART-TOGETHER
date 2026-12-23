@@ -8,6 +8,7 @@ import {
   RAFT_START_Y,
   CHARACTER_RAFT_OFFSET,
   getRiverCenterX,
+  ObstacleType,
 } from 'fart-raft-shared';
 import { RaftSchema, Vec3Schema, ObstacleSchema } from '../schema/GameState';
 
@@ -223,7 +224,10 @@ export class RaftPhysics {
     for (const obs of obstacleBounds) {
       const col = this.testCollision(raft.position, RAFT_RADIUS, obs);
       if (col.collided) {
-        damaged = true;
+        // Rocks act as solid barriers/bumpers without popping the raft
+        if (obs.type !== ObstacleType.ROCK) {
+          damaged = true;
+        }
 
         // Push raft out of obstacle
         raft.position.x += col.normalX * col.penetration;
@@ -236,8 +240,9 @@ export class RaftPhysics {
           raft.velocity.z -= 2 * dot * col.normalZ * 0.5;
         }
 
-        // Only one collision response per step to avoid jitter
-        break;
+        if (damaged) {
+          break;
+        }
       }
     }
 
