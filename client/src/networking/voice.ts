@@ -6,6 +6,17 @@ const ICE_CONFIG: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    {
+      urls: 'turn:openrelay.metered.ca:80',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
   ],
 };
 
@@ -13,6 +24,7 @@ class VoiceManager {
   private room: Colyseus.Room<any> | null = null;
   private localStream: MediaStream | null = null;
   private peers: Map<string, RTCPeerConnection> = new Map();
+  private pendingCandidates: Map<string, RTCIceCandidateInit[]> = new Map();
   private audioElements: Map<string, HTMLAudioElement> = new Map();
   private isJoined: boolean = false;
   private isMuted: boolean = false;
@@ -32,7 +44,11 @@ class VoiceManager {
       ServerMessage.VOICE_SIGNAL,
       async (data: { fromId: string; signal: VoiceSignalPayload['signal'] }) => {
         if (!this.isJoined || !data?.fromId || !data?.signal) return;
-        await this.handleSignal(data.fromId, data.signal);
+        try {
+          await this.handleSignal(data.fromId, data.signal);
+        } catch (err) {
+          console.warn('[Voice] Signal error:', err);
+        }
       }
     );
 
@@ -53,7 +69,7 @@ class VoiceManager {
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       store.setVoiceState({
-        voiceError: 'Microphone requires HTTPS or a modern browser.',
+        voiceError: 'Microphone requires HTTPS or localhost.',
       });
       return;
     }
@@ -110,6 +126,7 @@ class VoiceManager {
 
     this.peers.forEach((_, id) => this.closePeer(id));
     this.peers.clear();
+    this.pendingCandidates.clear();
 
     if (this.localStream) {
       this.localStream.getTracks().forEach((t) => t.stop());
@@ -158,12 +175,12 @@ class VoiceManager {
     };
 
     pc.ontrack = (event) => {
-      const stream = event.streams[0];
-      if (!stream) return;
+      const stream = event.streams[0] || new MediaStream([event.track]);
       let audio = this.audioElements.get(peerId);
       if (!audio) {
         audio = document.createElement('audio');
         audio.autoplay = true;
+        audio.volume = 1.0;
         (audio as any).playsInline = true;
         audio.style.display = 'none';
         document.body.appendChild(audio);
@@ -174,18 +191,16 @@ class VoiceManager {
     };
 
     pc.onconnectionstatechange = () => {
-      if (
-        pc.connectionState === 'failed' ||
-        pc.connectionState === 'closed' ||
-        pc.connectionState === 'disconnected'
-      ) {
+      if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
         this.closePeer(peerId);
+        this.syncCount();
+      } else {
         this.syncCount();
       }
     };
 
     if (isInitiator) {
-      const offer = await pc.createOffer();
+      const offer = await pc.createOffer({ offerToReceiveAudio: true });
       await pc.setLocalDescription(offer);
       this.room?.send(ClientMessage.VOICE_SIGNAL, {
         targetId: peerId,
@@ -206,9 +221,13 @@ class VoiceManager {
     const pc = await this.createPeerConnection(fromId, false);
 
     if (signal.type === 'offer' && signal.sdp) {
+      if (pc.signalingState !== 'stable') {
+        await pc.setLocalDescription({ type: 'rollback' });
+      }
       await pc.setRemoteDescription(
         new RTCSessionDescription({ type: 'offer', sdp: signal.sdp })
       );
+      await this.flushPendingCandidates(fromId, pc);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       this.room?.send(ClientMessage.VOICE_SIGNAL, {
@@ -219,18 +238,39 @@ class VoiceManager {
         },
       });
     } else if (signal.type === 'answer' && signal.sdp) {
-      await pc.setRemoteDescription(
-        new RTCSessionDescription({ type: 'answer', sdp: signal.sdp })
-      );
+      if (pc.signalingState === 'have-local-offer') {
+        await pc.setRemoteDescription(
+          new RTCSessionDescription({ type: 'answer', sdp: signal.sdp })
+        );
+        await this.flushPendingCandidates(fromId, pc);
+      }
     } else if (signal.type === 'candidate' && signal.candidate) {
-      try {
+      if (pc.remoteDescription) {
         await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
-      } catch {
-        // ignore stale ICE candidates
+      } else {
+        const queue = this.pendingCandidates.get(fromId) || [];
+        queue.push(signal.candidate);
+        this.pendingCandidates.set(fromId, queue);
       }
     }
 
     this.syncCount();
+  }
+
+  private async flushPendingCandidates(
+    peerId: string,
+    pc: RTCPeerConnection
+  ): Promise<void> {
+    const queue = this.pendingCandidates.get(peerId);
+    if (!queue || queue.length === 0) return;
+    this.pendingCandidates.delete(peerId);
+    for (const c of queue) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(c));
+      } catch {
+        // ignore invalid candidate
+      }
+    }
   }
 
   private closePeer(peerId: string): void {
@@ -239,6 +279,7 @@ class VoiceManager {
       pc.close();
       this.peers.delete(peerId);
     }
+    this.pendingCandidates.delete(peerId);
     const audio = this.audioElements.get(peerId);
     if (audio) {
       audio.srcObject = null;

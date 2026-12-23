@@ -33,12 +33,14 @@ export const River: React.FC<RiverProps> = ({ checkpoints }) => {
       const x2 = getRiverCenterX(zNext);
       const dx = x2 - x1;
       const dz = zNext - z; // -step
-      const length = Math.hypot(dx, dz) + 0.6;
-      const angle = Math.atan2(dx, dz);
+      const length = Math.hypot(dx, dz) + 0.8;
+      // Rotate local -Z (0, 0, -1) to align with (dx, 0, dz):
+      // Y-rotation by theta sends (0, 0, -1) -> (-sin(theta), 0, -cos(theta))
+      const angle = Math.atan2(-dx, -dz);
       segs.push({
         zMid: (z + zNext) / 2,
         xMid: (x1 + x2) / 2,
-        angle: -angle + Math.PI,
+        angle,
         length,
         hasTreeLeft: Math.abs(z) % 24 === 4,
         hasTreeRight: Math.abs(z) % 24 === 12,
