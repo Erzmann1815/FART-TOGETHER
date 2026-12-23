@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useGameStore, QualitySetting } from '../stores/gameStore';
+import { useGameStore, QualitySetting, MobileControlMode } from '../stores/gameStore';
 import { createRoom, joinRoom } from '../networking/client';
 import { soundManager } from '../audio/sounds';
 
@@ -8,6 +8,8 @@ export const HomeScreen: React.FC = () => {
   const setPlayerName = useGameStore((s) => s.setPlayerName);
   const qualitySetting = useGameStore((s) => s.qualitySetting);
   const setQualitySetting = useGameStore((s) => s.setQualitySetting);
+  const mobileControlMode = useGameStore((s) => s.mobileControlMode);
+  const setMobileControlMode = useGameStore((s) => s.setMobileControlMode);
   const error = useGameStore((s) => s.error);
   const setError = useGameStore((s) => s.setError);
   const connectionStatus = useGameStore((s) => s.connectionStatus);
@@ -61,37 +63,63 @@ export const HomeScreen: React.FC = () => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'linear-gradient(135deg, #0d47a1 0%, #00897b 50%, #43a047 100%)',
+        background: 'linear-gradient(155deg, #29b6f6 0%, #26c6da 35%, #66bb6a 72%, #ffee58 100%)',
         padding: '16px',
+        position: 'relative',
+        overflow: 'hidden',
       }}
     >
+      {/* Decorative colorful floating blobs */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '-60px',
+          left: '-60px',
+          width: '220px',
+          height: '220px',
+          borderRadius: '50%',
+          background: 'rgba(255, 235, 59, 0.45)',
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          bottom: '-70px',
+          right: '-50px',
+          width: '260px',
+          height: '260px',
+          borderRadius: '50%',
+          background: 'rgba(255, 112, 67, 0.35)',
+          pointerEvents: 'none',
+        }}
+      />
+
       <div
         style={{
           width: '100%',
-          maxWidth: '430px',
-          background: 'rgba(15, 23, 42, 0.88)',
-          backdropFilter: 'blur(12px)',
-          borderRadius: '24px',
+          maxWidth: '440px',
+          background: 'rgba(255, 255, 255, 0.95)',
+          borderRadius: '28px',
           padding: '28px 24px',
-          color: '#fff',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.45)',
-          border: '1px solid rgba(255,255,255,0.16)',
+          color: '#1e293b',
+          boxShadow: '0 18px 45px rgba(14, 116, 144, 0.35), 0 0 0 5px #ffca28',
           position: 'relative',
+          zIndex: 2,
         }}
       >
         {/* Settings Button */}
         <button
           onClick={() => setShowSettings((v) => !v)}
-          title="Graphics Settings"
+          title="Settings"
           style={{
             position: 'absolute',
-            top: '18px',
-            right: '18px',
-            background: 'rgba(255,255,255,0.1)',
-            border: 'none',
-            borderRadius: '10px',
-            padding: '8px 10px',
-            color: '#fff',
+            top: '16px',
+            right: '16px',
+            background: '#fff3e0',
+            border: '2px solid #ffb74d',
+            borderRadius: '12px',
+            padding: '7px 10px',
             fontSize: '18px',
             cursor: 'pointer',
           }}
@@ -99,39 +127,40 @@ export const HomeScreen: React.FC = () => {
           ⚙️
         </button>
 
-        <div style={{ textAlign: 'center', marginBottom: '22px' }}>
-          <div style={{ fontSize: '44px' }}>💨🛶🐸</div>
+        <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+          <div style={{ fontSize: '46px', lineHeight: 1.1 }}>🐸🐷🦆🐱</div>
           <h1
             style={{
-              fontSize: '34px',
+              fontSize: '38px',
               fontWeight: 900,
               letterSpacing: '1px',
-              background: 'linear-gradient(90deg, #aeea00, #ffeb3b)',
+              background: 'linear-gradient(90deg, #ff6f00, #ff4081, #00b0ff)',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
-              marginTop: '4px',
+              marginTop: '6px',
             }}
           >
             FART RAFT
           </h1>
-          <p style={{ color: '#cbd5e1', fontSize: '14px', marginTop: '4px' }}>
-            4-Player Online Fart-Powered River Chaos
+          <p style={{ color: '#0277bd', fontSize: '14px', fontWeight: 700, marginTop: '4px' }}>
+            💨 4-Player Fart-Powered River Adventure!
           </p>
         </div>
 
         {showSettings && (
           <div
             style={{
-              background: 'rgba(255,255,255,0.08)',
-              borderRadius: '14px',
+              background: '#e0f7fa',
+              border: '2px solid #4dd0e1',
+              borderRadius: '16px',
               padding: '12px',
               marginBottom: '16px',
             }}
           >
-            <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '8px' }}>
-              3D Graphics Quality (for mobile optimization)
+            <div style={{ fontSize: '13px', fontWeight: 800, color: '#006064', marginBottom: '8px' }}>
+              3D Graphics Quality
             </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
               {(['low', 'medium', 'high'] as QualitySetting[]).map((q) => (
                 <button
                   key={q}
@@ -140,16 +169,49 @@ export const HomeScreen: React.FC = () => {
                   style={{
                     flex: 1,
                     padding: '8px',
-                    borderRadius: '8px',
+                    borderRadius: '10px',
                     border: 'none',
-                    fontWeight: 700,
+                    fontWeight: 800,
                     textTransform: 'capitalize',
                     cursor: 'pointer',
-                    background: qualitySetting === q ? '#43a047' : 'rgba(255,255,255,0.15)',
-                    color: '#fff',
+                    background: qualitySetting === q ? '#00bfa5' : '#ffffff',
+                    color: qualitySetting === q ? '#ffffff' : '#006064',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
                   }}
                 >
                   {q}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ fontSize: '13px', fontWeight: 800, color: '#006064', marginBottom: '8px' }}>
+              Mobile Controls
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {(
+                [
+                  { id: 'wheel', label: '🎡 Steering Wheel' },
+                  { id: 'buttons', label: '◀▶ Left / Right' },
+                ] as Array<{ id: MobileControlMode; label: string }>
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMobileControlMode(m.id)}
+                  style={{
+                    flex: 1,
+                    padding: '8px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    fontWeight: 800,
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    background: mobileControlMode === m.id ? '#ff7043' : '#ffffff',
+                    color: mobileControlMode === m.id ? '#ffffff' : '#006064',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.08)',
+                  }}
+                >
+                  {m.label}
                 </button>
               ))}
             </div>
@@ -159,12 +221,13 @@ export const HomeScreen: React.FC = () => {
         {error && (
           <div
             style={{
-              background: 'rgba(239, 68, 68, 0.2)',
-              border: '1px solid #ef4444',
-              color: '#fecaca',
+              background: '#ffebee',
+              border: '2px solid #ef5350',
+              color: '#c62828',
               padding: '10px 12px',
               borderRadius: '12px',
               fontSize: '13px',
+              fontWeight: 700,
               marginBottom: '14px',
             }}
           >
@@ -173,23 +236,32 @@ export const HomeScreen: React.FC = () => {
         )}
 
         {/* Player Name */}
-        <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, marginBottom: '6px' }}>
-          Your Name
+        <label
+          style={{
+            display: 'block',
+            fontSize: '13px',
+            fontWeight: 800,
+            color: '#334155',
+            marginBottom: '6px',
+          }}
+        >
+          Your Player Name
         </label>
         <input
           type="text"
           maxLength={16}
-          placeholder="Enter player name..."
+          placeholder="Enter your name..."
           value={playerName}
           onChange={(e) => setPlayerName(e.target.value)}
           style={{
             width: '100%',
-            padding: '12px 14px',
-            borderRadius: '12px',
-            border: '1px solid rgba(255,255,255,0.22)',
-            background: 'rgba(255,255,255,0.1)',
-            color: '#fff',
+            padding: '13px 14px',
+            borderRadius: '14px',
+            border: '2px solid #81d4fa',
+            background: '#f0f9ff',
+            color: '#0f172a',
             fontSize: '16px',
+            fontWeight: 700,
             marginBottom: '16px',
             outline: 'none',
           }}
@@ -201,16 +273,16 @@ export const HomeScreen: React.FC = () => {
           disabled={isBusy}
           style={{
             width: '100%',
-            padding: '14px',
-            borderRadius: '14px',
+            padding: '15px',
+            borderRadius: '16px',
             border: 'none',
             background: 'linear-gradient(90deg, #43a047, #7cb342)',
             color: '#fff',
-            fontSize: '17px',
-            fontWeight: 800,
+            fontSize: '18px',
+            fontWeight: 900,
             cursor: isBusy ? 'wait' : 'pointer',
             marginBottom: '18px',
-            boxShadow: '0 6px 18px rgba(67, 160, 71, 0.4)',
+            boxShadow: '0 6px 0 #2e7d32, 0 10px 20px rgba(67, 160, 71, 0.35)',
           }}
         >
           {isBusy ? 'Connecting...' : '🚀 Create Room'}
@@ -223,13 +295,14 @@ export const HomeScreen: React.FC = () => {
             alignItems: 'center',
             gap: '10px',
             marginBottom: '18px',
-            color: '#94a3b8',
+            color: '#64748b',
             fontSize: '12px',
+            fontWeight: 800,
           }}
         >
-          <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.15)' }} />
+          <div style={{ flex: 1, height: '2px', background: '#e2e8f0' }} />
           <span>OR JOIN WITH CODE</span>
-          <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.15)' }} />
+          <div style={{ flex: 1, height: '2px', background: '#e2e8f0' }} />
         </div>
 
         {/* Join Room */}
@@ -243,12 +316,12 @@ export const HomeScreen: React.FC = () => {
             style={{
               flex: 1,
               padding: '12px 14px',
-              borderRadius: '12px',
-              border: '1px solid rgba(255,255,255,0.22)',
-              background: 'rgba(255,255,255,0.1)',
-              color: '#fff',
+              borderRadius: '14px',
+              border: '2px solid #ffd54f',
+              background: '#fffde7',
+              color: '#0f172a',
               fontSize: '16px',
-              fontWeight: 800,
+              fontWeight: 900,
               letterSpacing: '2px',
               textTransform: 'uppercase',
               outline: 'none',
@@ -258,17 +331,18 @@ export const HomeScreen: React.FC = () => {
             type="submit"
             disabled={isBusy}
             style={{
-              padding: '12px 18px',
-              borderRadius: '12px',
+              padding: '12px 20px',
+              borderRadius: '14px',
               border: 'none',
-              background: '#0288d1',
+              background: 'linear-gradient(90deg, #ff7043, #ff9800)',
               color: '#fff',
-              fontSize: '15px',
-              fontWeight: 800,
+              fontSize: '16px',
+              fontWeight: 900,
               cursor: isBusy ? 'wait' : 'pointer',
+              boxShadow: '0 4px 0 #e65100',
             }}
           >
-            Join
+            Join!
           </button>
         </form>
       </div>
