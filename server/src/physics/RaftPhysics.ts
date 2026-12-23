@@ -204,22 +204,7 @@ export class RaftPhysics {
       raft.rotation.w /= qLen;
     }
 
-    // --- 6. River bank collision (follows curved river centerline) ---
-    const riverCenterX = getRiverCenterX(raft.position.z);
-    const halfRiver = RIVER_WIDTH / 2;
-    const leftWall = riverCenterX - halfRiver + RAFT_RADIUS;
-    const rightWall = riverCenterX + halfRiver - RAFT_RADIUS;
-
-    if (raft.position.x < leftWall) {
-      raft.position.x = leftWall;
-      raft.velocity.x = Math.abs(raft.velocity.x) * 0.3; // bounce
-    }
-    if (raft.position.x > rightWall) {
-      raft.position.x = rightWall;
-      raft.velocity.x = -Math.abs(raft.velocity.x) * 0.3;
-    }
-
-    // --- 7. Obstacle collisions ---
+    // --- 6. Obstacle collisions ---
     let damaged = false;
     for (const obs of obstacleBounds) {
       const col = this.testCollision(raft.position, RAFT_RADIUS, obs);
@@ -243,6 +228,44 @@ export class RaftPhysics {
         if (damaged) {
           break;
         }
+      }
+    }
+
+    // --- 7. River bank collision (perpendicular distance to curved river banks) ---
+    // Keep raft ahead of the start boundary
+    if (raft.position.z > 6) {
+      raft.position.z = 6;
+      if (raft.velocity.z > 0) raft.velocity.z = -raft.velocity.z * 0.3;
+    }
+
+    const z = raft.position.z;
+    const riverCenterX = getRiverCenterX(z);
+    // Tangent slope dX/dz of the river centerline
+    const slope = (getRiverCenterX(z + 0.5) - getRiverCenterX(z - 0.5));
+    const normLen = Math.hypot(1, slope);
+    const nx = 1 / normLen;
+    const nz = -slope / normLen;
+
+    // Perpendicular signed distance from centerline to raft center
+    const perpDist = (raft.position.x - riverCenterX) * nx;
+    // Account for outer torus + grass trim overhang (3.0 + 0.25) so raft never clips into banks
+    const maxPerpOffset = RIVER_WIDTH / 2 - (RAFT_RADIUS + 0.25);
+
+    if (Math.abs(perpDist) > maxPerpOffset) {
+      const sign = perpDist > 0 ? 1 : -1;
+      const penetration = Math.abs(perpDist) - maxPerpOffset;
+
+      // Push raft strictly inside the river along the true bank normal
+      raft.position.x -= sign * nx * penetration;
+      raft.position.z -= sign * nz * penetration;
+
+      // Bounce velocity off the bank normal
+      const outwardX = sign * nx;
+      const outwardZ = sign * nz;
+      const vn = raft.velocity.x * outwardX + raft.velocity.z * outwardZ;
+      if (vn > 0) {
+        raft.velocity.x -= 1.3 * vn * outwardX;
+        raft.velocity.z -= 1.3 * vn * outwardZ;
       }
     }
 
