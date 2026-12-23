@@ -11,6 +11,7 @@ import { RAFT_START_Y } from 'fart-raft-shared/constants';
 
 export type ScreenType = 'home' | 'lobby' | 'game' | 'gameOver';
 export type QualitySetting = 'low' | 'medium' | 'high';
+export type MobileControlMode = 'wheel' | 'buttons';
 
 interface LocalInputState {
   moveDir: number;
@@ -38,6 +39,7 @@ interface GameStoreState {
   error: string | null;
   localInput: LocalInputState;
   qualitySetting: QualitySetting;
+  mobileControlMode: MobileControlMode;
   isMutedAudio: boolean;
 
   setScreen: (screen: ScreenType) => void;
@@ -66,6 +68,7 @@ interface GameStoreState {
   setError: (error: string | null) => void;
   setLocalInput: (input: Partial<LocalInputState>) => void;
   setQualitySetting: (quality: QualitySetting) => void;
+  setMobileControlMode: (mode: MobileControlMode) => void;
   setCountdown: (count: number | null) => void;
   setIsDamaged: (damaged: boolean) => void;
   setIsMutedAudio: (muted: boolean) => void;
@@ -100,6 +103,7 @@ export const useGameStore = create<GameStoreState>((set) => ({
   error: null,
   localInput: { moveDir: 0, farting: false },
   qualitySetting: (localStorage.getItem('fart_raft_quality') as QualitySetting) || 'medium',
+  mobileControlMode: (localStorage.getItem('fart_raft_mobile_control') as MobileControlMode) || 'wheel',
   isMutedAudio: false,
 
   setScreen: (screen) => set({ screen }),
@@ -149,6 +153,11 @@ export const useGameStore = create<GameStoreState>((set) => ({
   setQualitySetting: (qualitySetting) => {
     localStorage.setItem('fart_raft_quality', qualitySetting);
     set({ qualitySetting });
+  },
+
+  setMobileControlMode: (mobileControlMode) => {
+    localStorage.setItem('fart_raft_mobile_control', mobileControlMode);
+    set({ mobileControlMode });
   },
 
   setCountdown: (countdown) => set({ countdown }),

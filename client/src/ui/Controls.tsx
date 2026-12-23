@@ -8,10 +8,16 @@ export const Controls: React.FC = () => {
   const players = useGameStore((s) => s.players);
   const localInput = useGameStore((s) => s.localInput);
   const setLocalInput = useGameStore((s) => s.setLocalInput);
+  const mobileControlMode = useGameStore((s) => s.mobileControlMode);
+  const setMobileControlMode = useGameStore((s) => s.setMobileControlMode);
 
   const [isTouchDevice, setIsTouchDevice] = useState(false);
-  const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
-  const joystickRef = useRef<HTMLDivElement>(null);
+  const [wheelAngle, setWheelAngle] = useState(0);
+  const [leftPressed, setLeftPressed] = useState(false);
+  const [rightPressed, setRightPressed] = useState(false);
+
+  const wheelRef = useRef<HTMLDivElement>(null);
+  const wheelTouchId = useRef<number | null>(null);
   const keysPressed = useRef<Set<string>>(new Set());
 
   const localPlayer = players[playerId];
@@ -44,8 +50,10 @@ export const Controls: React.FC = () => {
         e.preventDefault();
       }
       soundManager.unlock();
-      keysPressed.current.add(e.code);
-      updateFromKeys();
+      if (!keysPressed.current.has(e.code)) {
+        keysPressed.current.add(e.code);
+        updateFromKeys();
+      }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
@@ -61,7 +69,12 @@ export const Controls: React.FC = () => {
     };
   }, [setLocalInput]);
 
-  // Send input to server at 20Hz while playing & play fart sound locally when active
+  // Send immediately whenever input changes for zero-lag response
+  useEffect(() => {
+    sendInput(localInput.moveDir, localInput.farting);
+  }, [localInput.moveDir, localInput.farting]);
+
+  // 20Hz heartbeat & fart sound trigger
   useEffect(() => {
     const interval = setInterval(() => {
       const state = useGameStore.getState();
@@ -75,30 +88,39 @@ export const Controls: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Mobile Virtual Joystick handlers
-  const handleJoystickMove = (clientX: number, clientY: number) => {
-    if (!joystickRef.current) return;
-    const rect = joystickRef.current.getBoundingClientRect();
+  // Sync left/right button state -> moveDir
+  useEffect(() => {
+    if (!isTouchDevice || mobileControlMode !== 'buttons') return;
+    const dir = (rightPressed ? 1 : 0) - (leftPressed ? 1 : 0);
+    setLocalInput({ moveDir: dir });
+  }, [leftPressed, rightPressed, isTouchDevice, mobileControlMode, setLocalInput]);
+
+  // Mobile Steering Wheel handler
+  const updateWheelFromTouch = (clientX: number) => {
+    if (!wheelRef.current) return;
+    const rect = wheelRef.current.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxRadius = rect.width / 2 - 16;
+    const maxDrag = rect.width * 0.55;
+    const raw = (clientX - cx) / maxDrag;
+    const clamped = Math.max(-1, Math.min(1, raw));
+    const smoothDir = Math.abs(clamped) < 0.06 ? 0 : clamped;
 
-    let dx = clientX - cx;
-    let dy = clientY - cy;
-    const dist = Math.hypot(dx, dy);
-    if (dist > maxRadius) {
-      dx = (dx / dist) * maxRadius;
-      dy = (dy / dist) * maxRadius;
-    }
-
-    setKnobOffset({ x: dx, y: dy });
-    const normalizedX = Math.max(-1, Math.min(1, dx / maxRadius));
-    setLocalInput({ moveDir: Math.abs(normalizedX) < 0.12 ? 0 : normalizedX });
+    setWheelAngle(smoothDir * 90);
+    setLocalInput({ moveDir: smoothDir });
   };
 
-  const resetJoystick = () => {
-    setKnobOffset({ x: 0, y: 0 });
+  const resetWheel = () => {
+    wheelTouchId.current = null;
+    setWheelAngle(0);
     setLocalInput({ moveDir: 0 });
+  };
+
+  const findTouchById = (touches: React.TouchList, id: number | null) => {
+    if (id === null) return null;
+    for (let i = 0; i < touches.length; i++) {
+      if (touches[i].identifier === id) return touches[i];
+    }
+    return null;
   };
 
   return (
@@ -139,51 +161,226 @@ export const Controls: React.FC = () => {
             zIndex: 30,
           }}
         >
-          {/* Left Virtual Joystick */}
+          {/* Mode Toggle Pill (Wheel vs Left/Right Buttons) */}
           <div
-            ref={joystickRef}
-            onTouchStart={(e) => {
-              e.preventDefault();
-              soundManager.unlock();
-              const t = e.touches[0];
-              if (t) handleJoystickMove(t.clientX, t.clientY);
-            }}
-            onTouchMove={(e) => {
-              e.preventDefault();
-              const t = e.touches[0];
-              if (t) handleJoystickMove(t.clientX, t.clientY);
-            }}
-            onTouchEnd={(e) => {
-              e.preventDefault();
-              resetJoystick();
-            }}
             style={{
               position: 'absolute',
-              bottom: '24px',
-              left: '24px',
-              width: '128px',
-              height: '128px',
-              borderRadius: '50%',
-              background: 'rgba(255, 255, 255, 0.16)',
-              border: '2px solid rgba(255, 255, 255, 0.35)',
+              bottom: '170px',
+              left: '20px',
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
+              gap: '4px',
+              background: 'rgba(15, 23, 42, 0.72)',
+              padding: '4px',
+              borderRadius: '14px',
+              border: '1px solid rgba(255,255,255,0.2)',
               pointerEvents: 'auto',
-              touchAction: 'none',
             }}
           >
+            <button
+              type="button"
+              onClick={() => {
+                setLeftPressed(false);
+                setRightPressed(false);
+                resetWheel();
+                setMobileControlMode('wheel');
+              }}
+              style={{
+                padding: '5px 10px',
+                borderRadius: '10px',
+                border: 'none',
+                fontSize: '11px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                background: mobileControlMode === 'wheel' ? '#29b6f6' : 'transparent',
+                color: '#fff',
+              }}
+            >
+              🎡 Wheel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetWheel();
+                setMobileControlMode('buttons');
+              }}
+              style={{
+                padding: '5px 10px',
+                borderRadius: '10px',
+                border: 'none',
+                fontSize: '11px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                background: mobileControlMode === 'buttons' ? '#29b6f6' : 'transparent',
+                color: '#fff',
+              }}
+            >
+              ◀▶ Buttons
+            </button>
+          </div>
+
+          {/* Left Control: Steering Wheel OR Left/Right Buttons */}
+          {mobileControlMode === 'wheel' ? (
+            <div
+              ref={wheelRef}
+              onTouchStart={(e) => {
+                e.preventDefault();
+                soundManager.unlock();
+                const t = e.changedTouches[0];
+                if (t) {
+                  wheelTouchId.current = t.identifier;
+                  updateWheelFromTouch(t.clientX);
+                }
+              }}
+              onTouchMove={(e) => {
+                e.preventDefault();
+                const t = findTouchById(e.touches, wheelTouchId.current) || e.changedTouches[0];
+                if (t) updateWheelFromTouch(t.clientX);
+              }}
+              onTouchEnd={(e) => {
+                e.preventDefault();
+                if (!findTouchById(e.touches, wheelTouchId.current)) {
+                  resetWheel();
+                }
+              }}
+              onTouchCancel={(e) => {
+                e.preventDefault();
+                resetWheel();
+              }}
+              style={{
+                position: 'absolute',
+                bottom: '22px',
+                left: '22px',
+                width: '136px',
+                height: '136px',
+                borderRadius: '50%',
+                border: '12px solid #ffb300',
+                background: 'rgba(15, 23, 42, 0.35)',
+                boxShadow: '0 6px 20px rgba(0,0,0,0.4), inset 0 0 12px rgba(255,255,255,0.2)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                transform: `rotate(${wheelAngle}deg)`,
+                transition: wheelTouchId.current === null ? 'transform 0.14s ease-out' : 'none',
+                pointerEvents: 'auto',
+                touchAction: 'none',
+              }}
+            >
+              {/* Steering wheel spokes */}
+              <div
+                style={{
+                  position: 'absolute',
+                  width: '100%',
+                  height: '12px',
+                  background: '#ff8f00',
+                  borderRadius: '6px',
+                }}
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  width: '12px',
+                  height: '50%',
+                  bottom: 0,
+                  background: '#ff8f00',
+                  borderRadius: '6px',
+                }}
+              />
+              {/* Top red center marker */}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '-12px',
+                  width: '18px',
+                  height: '12px',
+                  background: '#ff3d00',
+                  borderRadius: '4px',
+                }}
+              />
+              {/* Hub */}
+              <div
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  background: '#fff8e1',
+                  border: '4px solid #ff6f00',
+                  zIndex: 2,
+                }}
+              />
+            </div>
+          ) : (
             <div
               style={{
-                width: '50px',
-                height: '50px',
-                borderRadius: '50%',
-                background: 'rgba(255, 255, 255, 0.78)',
-                transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)`,
-                boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+                position: 'absolute',
+                bottom: '28px',
+                left: '20px',
+                display: 'flex',
+                gap: '14px',
+                pointerEvents: 'auto',
               }}
-            />
-          </div>
+            >
+              <button
+                type="button"
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  soundManager.unlock();
+                  setLeftPressed(true);
+                }}
+                onTouchEnd={(e) => {
+                  e.preventDefault();
+                  setLeftPressed(false);
+                }}
+                onTouchCancel={() => setLeftPressed(false)}
+                style={{
+                  width: '74px',
+                  height: '74px',
+                  borderRadius: '20px',
+                  border: '3px solid #fff',
+                  background: leftPressed
+                    ? 'linear-gradient(135deg, #0288d1, #29b6f6)'
+                    : 'rgba(15, 23, 42, 0.72)',
+                  color: '#fff',
+                  fontSize: '30px',
+                  fontWeight: 900,
+                  boxShadow: '0 6px 16px rgba(0,0,0,0.35)',
+                  touchAction: 'none',
+                  userSelect: 'none',
+                }}
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  soundManager.unlock();
+                  setRightPressed(true);
+                }}
+                onTouchEnd={(e) => {
+                  e.preventDefault();
+                  setRightPressed(false);
+                }}
+                onTouchCancel={() => setRightPressed(false)}
+                style={{
+                  width: '74px',
+                  height: '74px',
+                  borderRadius: '20px',
+                  border: '3px solid #fff',
+                  background: rightPressed
+                    ? 'linear-gradient(135deg, #0288d1, #29b6f6)'
+                    : 'rgba(15, 23, 42, 0.72)',
+                  color: '#fff',
+                  fontSize: '30px',
+                  fontWeight: 900,
+                  boxShadow: '0 6px 16px rgba(0,0,0,0.35)',
+                  touchAction: 'none',
+                  userSelect: 'none',
+                }}
+              >
+                ▶
+              </button>
+            </div>
+          )}
 
           {/* Right FART Button */}
           <button
@@ -201,8 +398,8 @@ export const Controls: React.FC = () => {
               position: 'absolute',
               bottom: '28px',
               right: '24px',
-              width: '110px',
-              height: '110px',
+              width: '112px',
+              height: '112px',
               borderRadius: '50%',
               border: `5px solid ${
                 isOverheated ? '#ff1744' : localInput.farting ? '#cddc39' : '#8bc34a'

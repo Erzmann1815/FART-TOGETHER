@@ -35,14 +35,15 @@ export const Character: React.FC<CharacterProps> = ({
 
   const colors = ANIMAL_COLORS[animal] || ANIMAL_COLORS[AnimalType.FROG];
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     if (!charRef.current) return;
 
-    // Smoothly interpolate angle around rim
+    // Smoothly interpolate angle around rim (frame-rate independent)
     let diff = raftAngle - currentAngle.current;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    currentAngle.current += diff * 0.25;
+    const smoothFactor = 1 - Math.exp(-16 * Math.min(delta, 0.1));
+    currentAngle.current += diff * smoothFactor;
 
     const x = Math.cos(currentAngle.current) * CHARACTER_RAFT_OFFSET;
     const z = Math.sin(currentAngle.current) * CHARACTER_RAFT_OFFSET;
