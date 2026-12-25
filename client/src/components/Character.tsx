@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Billboard, Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { AnimalType, ConnectionStatus } from 'fart-raft-shared/types';
 import { CHARACTER_RAFT_OFFSET } from 'fart-raft-shared/constants';
@@ -63,25 +63,20 @@ export const Character: React.FC<CharacterProps> = ({
 
   return (
     <group ref={charRef}>
-      {/* Username label above character */}
-      <Html position={[0, 1.5, 0]} center distanceFactor={14}>
-        <div
-          style={{
-            background: isLocal ? 'rgba(255, 193, 7, 0.92)' : 'rgba(15, 23, 42, 0.82)',
-            color: isLocal ? '#111' : '#fff',
-            padding: '2px 8px',
-            borderRadius: '10px',
-            fontSize: '12px',
-            fontWeight: 700,
-            whiteSpace: 'nowrap',
-            border: isLocal ? '2px solid #fff' : '1px solid rgba(255,255,255,0.25)',
-            opacity: isDisconnected ? 0.5 : 1,
-            pointerEvents: 'none',
-          }}
+      {/* Username label above character (WebGL Billboard Text — zero DOM lag) */}
+      <Billboard position={[0, 1.5, 0]}>
+        <Text
+          fontSize={0.32}
+          color={isLocal ? '#ffeb3b' : '#ffffff'}
+          outlineWidth={0.04}
+          outlineColor="#0f172a"
+          anchorX="center"
+          anchorY="middle"
         >
-          {playerName} {isDisconnected ? '(offline)' : ''}
-        </div>
-      </Html>
+          {playerName}
+          {isDisconnected ? ' (offline)' : ''}
+        </Text>
+      </Billboard>
 
       {/* Body */}
       <mesh position={[0, 0.25, 0]} castShadow>

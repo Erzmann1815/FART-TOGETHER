@@ -11,14 +11,15 @@ export const Game: React.FC = () => {
   const isDamaged = useGameStore((s) => s.isDamaged);
 
   const dpr: [number, number] =
-    qualitySetting === 'low' ? [1, 1] : qualitySetting === 'medium' ? [1, 1.5] : [1, 2];
+    qualitySetting === 'low' ? [0.85, 1] : qualitySetting === 'medium' ? [1, 1.25] : [1, 1.75];
 
   return (
-    <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
+    <div style={{ position: 'relative', width: '100vw', height: '100dvh', overflow: 'hidden' }}>
       <Canvas
-        shadows={qualitySetting !== 'low'}
+        shadows={qualitySetting === 'high'}
         dpr={dpr}
-        camera={{ position: [0, 9, 12], fov: 58, near: 0.1, far: 300 }}
+        gl={{ antialias: qualitySetting !== 'low', powerPreference: 'high-performance' }}
+        camera={{ position: [0, 9, 12], fov: 58, near: 0.1, far: 260 }}
       >
         <Scene />
       </Canvas>

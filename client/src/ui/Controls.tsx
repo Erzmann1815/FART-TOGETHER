@@ -165,11 +165,11 @@ export const Controls: React.FC = () => {
           <div
             style={{
               position: 'absolute',
-              bottom: '170px',
-              left: '20px',
+              bottom: 'calc(154px + env(safe-area-inset-bottom, 0px))',
+              left: '16px',
               display: 'flex',
               gap: '4px',
-              background: 'rgba(15, 23, 42, 0.72)',
+              background: 'rgba(15, 23, 42, 0.78)',
               padding: '4px',
               borderRadius: '14px',
               border: '1px solid rgba(255,255,255,0.2)',
@@ -246,14 +246,15 @@ export const Controls: React.FC = () => {
                 e.preventDefault();
                 resetWheel();
               }}
+              onContextMenu={(e) => e.preventDefault()}
               style={{
                 position: 'absolute',
-                bottom: '22px',
-                left: '22px',
-                width: '136px',
-                height: '136px',
+                bottom: 'calc(18px + env(safe-area-inset-bottom, 0px))',
+                left: '16px',
+                width: '122px',
+                height: '122px',
                 borderRadius: '50%',
-                border: '12px solid #ffb300',
+                border: '11px solid #ffb300',
                 background: 'rgba(15, 23, 42, 0.35)',
                 boxShadow: '0 6px 20px rgba(0,0,0,0.4), inset 0 0 12px rgba(255,255,255,0.2)',
                 display: 'flex',
@@ -263,6 +264,9 @@ export const Controls: React.FC = () => {
                 transition: wheelTouchId.current === null ? 'transform 0.14s ease-out' : 'none',
                 pointerEvents: 'auto',
                 touchAction: 'none',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
               }}
             >
               {/* Steering wheel spokes */}
@@ -312,10 +316,10 @@ export const Controls: React.FC = () => {
             <div
               style={{
                 position: 'absolute',
-                bottom: '28px',
-                left: '20px',
+                bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))',
+                left: '16px',
                 display: 'flex',
-                gap: '14px',
+                gap: '12px',
                 pointerEvents: 'auto',
               }}
             >
@@ -394,12 +398,13 @@ export const Controls: React.FC = () => {
               setLocalInput({ farting: false });
             }}
             onTouchCancel={() => setLocalInput({ farting: false })}
+            onContextMenu={(e) => e.preventDefault()}
             style={{
               position: 'absolute',
-              bottom: '28px',
-              right: '24px',
-              width: '112px',
-              height: '112px',
+              bottom: 'calc(20px + env(safe-area-inset-bottom, 0px))',
+              right: '16px',
+              width: '104px',
+              height: '104px',
               borderRadius: '50%',
               border: `5px solid ${
                 isOverheated ? '#ff1744' : localInput.farting ? '#cddc39' : '#8bc34a'
@@ -410,7 +415,7 @@ export const Controls: React.FC = () => {
                 ? 'linear-gradient(135deg, #7cb342, #afb42b)'
                 : 'linear-gradient(135deg, #558b2f, #8bc34a)',
               color: '#fff',
-              fontSize: '18px',
+              fontSize: '17px',
               fontWeight: 900,
               display: 'flex',
               flexDirection: 'column',
@@ -422,6 +427,8 @@ export const Controls: React.FC = () => {
               pointerEvents: 'auto',
               touchAction: 'none',
               userSelect: 'none',
+              WebkitUserSelect: 'none',
+              WebkitTouchCallout: 'none',
             }}
           >
             <span style={{ fontSize: '26px' }}>{isOverheated ? '🔥' : '💨'}</span>

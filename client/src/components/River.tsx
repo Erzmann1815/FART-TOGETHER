@@ -11,7 +11,7 @@ interface RiverProps {
   checkpoints: CheckpointState[];
 }
 
-export const River: React.FC<RiverProps> = ({ checkpoints }) => {
+export const River: React.FC<RiverProps> = React.memo(({ checkpoints }) => {
   const halfWidth = RIVER_WIDTH / 2;
   const bankWidth = 18;
   const finishX = getRiverCenterX(-500);
@@ -209,4 +209,4 @@ export const River: React.FC<RiverProps> = ({ checkpoints }) => {
       </group>
     </group>
   );
-};
+});

@@ -92,6 +92,10 @@ const DEFAULT_RAFT: RaftState = {
   angularVelocity: { x: 0, y: 0, z: 0 },
 };
 
+const isMobileDefault =
+  typeof window !== 'undefined' &&
+  ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+
 export const useGameStore = create<GameStoreState>((set) => ({
   screen: 'home',
   playerName: localStorage.getItem('fart_raft_name') || '',
@@ -112,7 +116,9 @@ export const useGameStore = create<GameStoreState>((set) => ({
   connectionStatus: 'disconnected',
   error: null,
   localInput: { moveDir: 0, farting: false },
-  qualitySetting: (localStorage.getItem('fart_raft_quality') as QualitySetting) || 'medium',
+  qualitySetting:
+    (localStorage.getItem('fart_raft_quality') as QualitySetting) ||
+    (isMobileDefault ? 'low' : 'medium'),
   mobileControlMode: (localStorage.getItem('fart_raft_mobile_control') as MobileControlMode) || 'wheel',
   isMutedAudio: false,
   isInVoice: false,

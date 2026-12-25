@@ -28,9 +28,9 @@ export const Scene: React.FC = () => {
       <directionalLight
         position={[25, 45, 25]}
         intensity={1.15}
-        castShadow={qualitySetting !== 'low'}
-        shadow-mapSize-width={qualitySetting === 'high' ? 2048 : 1024}
-        shadow-mapSize-height={qualitySetting === 'high' ? 2048 : 1024}
+        castShadow={qualitySetting === 'high'}
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
       />
 
       <Camera raftPosition={raft.position} />
